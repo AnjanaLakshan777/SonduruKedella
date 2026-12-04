@@ -2183,3 +2183,17 @@ For each completed task, record the date, files or migrations changed, verificat
   - actionlint 1.7.7 reports nothing;
   - `compose.prod.yaml` validates, and the stack ran locally under the limits (backend ~340 MB, postgres ~42 MB, web ~24 MB).
 - Not run yet: the workflow on GitHub, and the EC2 deploy itself. That happens on the first push after the setup steps.
+
+### 2026-12-04: Two supplier-invoice tests no longer depend on the date
+
+- The first GitHub Actions run failed 2 of 705 backend tests: `SupplierInvoiceApiIntegrationTest.aStockInvoiceGoesIntoStockAndIsNotACost` and `paymentsSettleThePayableOnceAndNeverOverpay`.
+  - Both expected `UNPAID` / `PARTIALLY_PAID` for invoices dated `2026-10-20` with a 30-day credit period. From 2026-11-20 that date is past due, so the status is `OVERDUE`.
+  - The application was right. The tests had fixed dates.
+- Fix:
+  - the stock invoice is dated 5 days before today (Colombo date) and expects a due date 30 days after that;
+  - the payment test's invoice gets a due date 30 days ahead.
+  - The other tests keep their fixed dates.
+- Checked:
+  - the full suite passes today (705, 0 failures);
+  - `SupplierInvoiceApiIntegrationTest` passes on its own (10 tests);
+  - the suite was also run in a throwaway copy with the application clock fixed at 2027-06-01. Its 9 failures all came from that test-only mismatch, because the tests read the real date and the app read 2027. No other fixed-date test breaks as time passes.

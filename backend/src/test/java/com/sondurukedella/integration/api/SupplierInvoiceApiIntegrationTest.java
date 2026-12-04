@@ -10,6 +10,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import com.sondurukedella.config.ClockConfig;
+import java.time.LocalDate;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -62,11 +64,13 @@ class SupplierInvoiceApiIntegrationTest {
     @Test
     void aStockInvoiceGoesIntoStockAndIsNotACost() throws Exception {
         double stockBefore = number(body("/api/v1/reports/inventory-valuation"), "$.stockValue");
-        String json = create(stockInvoice("INV-100", "2026-10-20", null,
+        // dated a few days back so it is due in the future whatever day the tests run
+        LocalDate invoiced = LocalDate.now(ClockConfig.BUSINESS_ZONE).minusDays(5);
+        String json = create(stockInvoice("INV-100", invoiced.toString(), null,
                 line(cement, null, "40", bag, "1250.25") + "," + line(sand, null, "3.5", cube, "999.99")))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.invoice.total").value(53509.97)) // 50,010.00 + 3,499.97 (3,499.965 rounded half-up)
-                .andExpect(jsonPath("$.invoice.dueDate").value("2026-11-19")) // + the supplier's 30 credit days
+                .andExpect(jsonPath("$.invoice.dueDate").value(invoiced.plusDays(30).toString())) // + the supplier's 30 credit days
                 .andExpect(jsonPath("$.invoice.status").value("UNPAID"))
                 .andExpect(jsonPath("$.invoice.supplierName").value("Mihintale Hardware"))
                 .andExpect(jsonPath("$.lines[0].description").value("SI Cement"))
@@ -143,7 +147,8 @@ class SupplierInvoiceApiIntegrationTest {
     @Test
     void paymentsSettleThePayableOnceAndNeverOverpay() throws Exception {
         String payablesBefore = body("/api/v1/reports/dashboard");
-        long id = invoiceId(create(projectInvoice("PAY-1", construction, line(null, "Steel", "2", cube, "30000"))));
+        // due in the future, so the status shows the payments and not OVERDUE on a later run date
+        long id = invoiceId(create(projectInvoice("PAY-1", construction, LocalDate.now(ClockConfig.BUSINESS_ZONE).plusDays(30), line(null, "Steel", "2", cube, "30000"))));
         pay(id, UUID.randomUUID(), "20000").andExpect(status().isCreated()).andExpect(jsonPath("$.method").value("Cash"));
         mockMvc.perform(get(URL + "/" + id)).andExpect(jsonPath("$.invoice.status").value("PARTIALLY_PAID"))
                 .andExpect(jsonPath("$.invoice.outstanding").value(40000.00));
@@ -295,6 +300,11 @@ class SupplierInvoiceApiIntegrationTest {
     private String projectInvoice(String no, Long projectId, String lines) {
         return "{\"supplierId\":%d,\"invoiceNo\":\"%s\",\"invoiceDate\":\"2026-10-20\",\"allocation\":\"PROJECT\"%s,\"lines\":[%s]}"
                 .formatted(supplier, no, projectId == null ? "" : ",\"projectId\":" + projectId, lines);
+    }
+
+    private String projectInvoice(String no, Long projectId, LocalDate due, String lines) {
+        return "{\"supplierId\":%d,\"invoiceNo\":\"%s\",\"invoiceDate\":\"2026-10-20\",\"dueDate\":\"%s\",\"allocation\":\"PROJECT\",\"projectId\":%d,\"lines\":[%s]}"
+                .formatted(supplier, no, due, projectId, lines);
     }
 
     private static String line(Long material, String description, String quantity, long unit, String price) {
