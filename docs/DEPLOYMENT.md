@@ -97,7 +97,7 @@ Only one deploy runs at a time. It can also be started by hand from the Actions 
    - Ubuntu Server 24.04 LTS, a free-tier-eligible type (t2.micro or t3.micro, 1 GB RAM), 20–30 GB gp3 disk.
    - Check the current free-tier terms in the AWS console. They changed in 2025, and public IPv4 addresses are charged.
 2. **Security group.** Allow inbound:
-   - 22 from your own IP only;
+   - 22 from anywhere. GitHub's runners connect from addresses that change on every run, so "My IP" times out the deploy. The Ubuntu image only accepts keys (`PasswordAuthentication no`), so an open port 22 can't be guessed into;
    - 80 and 443 from anywhere.
 3. **Elastic IP.** Attach one, so the address survives restarts.
 4. **DNS name.**

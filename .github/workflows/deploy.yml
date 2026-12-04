@@ -121,6 +121,22 @@ jobs:
       APP_DIR: sonduru-kedella
     steps:
       - uses: actions/checkout@v4
+      # fail early with a readable message instead of a cryptic ssh usage error
+      - name: Check the secrets
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER }}
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          EC2_KNOWN_HOSTS: ${{ secrets.EC2_KNOWN_HOSTS }}
+        run: |
+          missing=""
+          for name in EC2_HOST EC2_USER EC2_SSH_KEY EC2_KNOWN_HOSTS; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing Actions secrets:$missing (Settings > Secrets and variables > Actions > Secrets; see docs/DEPLOYMENT.md)"
+            exit 1
+          fi
       # the server's host key comes from a secret, so a man in the middle can't pose as the server
       - name: SSH setup
         run: |
