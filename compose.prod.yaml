@@ -1,0 +1,97 @@
+# Sonduru Kedella — PRODUCTION stack (see docs/DEPLOYMENT.md).
+# All values come from .env.production (copy .env.production.example). Run it with:
+#
+#   docker compose -f compose.prod.yaml --env-file .env.production up -d --build
+#
+# Only the web server is reachable from outside (ports 80 and 443). The database and the backend
+# stay on the internal network. One backend instance only: sessions and the sign-in limits are
+# kept in its memory.
+#
+# NEVER run "down -v": it deletes the database and the uploaded files.
+
+name: sonduru-kedella-prod
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in .env.production}
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env.production}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env.production}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks:
+      - internal
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      AGREEMENTS_STORAGE_DIR: /app/data/agreements
+      # HTTPS only: the session and XSRF cookies are Secure.
+      SESSION_COOKIE_SECURE: "true"
+      # The app and the API share one origin through Caddy, so no cross-origin calls are allowed.
+      CORS_ALLOWED_ORIGINS: ""
+      # Trust X-Forwarded-* from Caddy on this private network (Tomcat only trusts private addresses),
+      # so the real client address reaches the sign-in limits, security events and audit rows.
+      FORWARD_HEADERS_STRATEGY: native
+      SESSION_TIMEOUT: ${SESSION_TIMEOUT:-30m}
+      # First Super Admin, created once on the first start (docs/DEPLOYMENT.md). Remove the password
+      # from .env.production and restart once you have signed in.
+      BOOTSTRAP_SUPER_ADMIN_USERNAME: ${BOOTSTRAP_SUPER_ADMIN_USERNAME:-}
+      BOOTSTRAP_SUPER_ADMIN_PASSWORD: ${BOOTSTRAP_SUPER_ADMIN_PASSWORD:-}
+      BOOTSTRAP_SUPER_ADMIN_EMAIL: ${BOOTSTRAP_SUPER_ADMIN_EMAIL:-}
+      BOOTSTRAP_SUPER_ADMIN_DISPLAY_NAME: ${BOOTSTRAP_SUPER_ADMIN_DISPLAY_NAME:-}
+    volumes:
+      - agreement_files:/app/data/agreements
+    networks:
+      - internal
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+    restart: unless-stopped
+    depends_on:
+      - backend
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in .env.production}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in .env.production}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      # certificates and Caddy state; keep them so certificates aren't requested again on every start
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - internal
+
+volumes:
+  postgres_data:
+  agreement_files:
+  caddy_data:
+  caddy_config:
+
+networks:
+  internal:
+    driver: bridge

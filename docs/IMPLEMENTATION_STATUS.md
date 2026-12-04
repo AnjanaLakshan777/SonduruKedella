@@ -2141,3 +2141,26 @@ For each completed task, record the date, files or migrations changed, verificat
 - Small screens: no side panel, and the logo sits above the form.
 - Left out on purpose: "Forgot password" and "Keep me signed in" from the reference. Neither exists in the system; a Super Admin resets passwords.
 - `tsc` clean. Not checked in the browser.
+
+### 2026-12-04: Production setup
+
+- Owner request (2026-11-30): get it ready for deployment. Items 1 (production frontend), 2 (production compose and HTTPS), 4 (production starts empty) and 7 (one instance, forwarded headers). Backups were left for later.
+- New files:
+  - `Dockerfile.web`: the React app built, served by Caddy 2.10.
+  - `deploy/Caddyfile`:
+    - automatic HTTPS and the HTTP → HTTPS redirect;
+    - `/api/*` sent to the backend;
+    - HSTS, `X-Frame-Options`, `nosniff` and `no-referrer`;
+    - long caching for hashed assets only.
+  - `compose.prod.yaml`: web, backend and postgres on one private network, with only 80/443 published. The backend runs with `SESSION_COOKIE_SECURE=true`, no CORS (same origin) and `FORWARD_HEADERS_STRATEGY=native`. All three use `restart: unless-stopped`.
+  - `.env.production.example`, with placeholders only. `.gitignore` now allows it, and `.dockerignore` skips `compose.prod.yaml`.
+- Backend: `server.forward-headers-strategy=${FORWARD_HEADERS_STRATEGY:none}`. Development keeps `none`.
+- Docs: `docs/DEPLOYMENT.md` (first deployment, updates, commands, what isn't set up). The DEVELOPMENT_WORKFLOW checklist and the README point to it.
+- Checked on a development machine (project `sk-prodtest`, `DOMAIN=localhost`); details in DEPLOYMENT.md, "Checked":
+  - HTTP → HTTPS 308; the app over HTTPS;
+  - the API through Caddy; the XSRF cookie `Secure`;
+  - security headers sent; actuator not reachable;
+  - a fresh database with only the bootstrap Super Admin, who signed in;
+  - the client address recorded, not Caddy's.
+- Not tried: a real domain with a Let's Encrypt certificate.
+- The `sk-prodtest` containers are stopped. Their volumes are still on the development machine.

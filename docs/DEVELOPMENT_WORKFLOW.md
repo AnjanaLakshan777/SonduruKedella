@@ -68,11 +68,12 @@ curl -b jar http://localhost:8080/api/v1/auth/me
 The login response sets a new `XSRF-TOKEN` cookie. Read it from the jar again before the next POST or PUT.
 
 ### Deployment checklist
+The production setup (`compose.prod.yaml`, `Dockerfile.web`, `deploy/Caddyfile`) and its steps are in [DEPLOYMENT.md](DEPLOYMENT.md). It already covers the points below.
 - HTTPS everywhere, `SESSION_COOKIE_SECURE=true` (the default).
 - `CORS_ALLOWED_ORIGINS` set to the real frontend origin, or empty if the frontend is served from the same origin as the API.
 - Bootstrap password removed from the environment once the first Super Admin exists.
 - One backend instance, or sticky sessions plus a shared session store (not built). Sessions and the sign-in throttle are in memory.
-- If a reverse proxy sits in front, decide deliberately whether to trust its forwarded headers (`server.forward-headers-strategy`). Until then, the per-address throttle sees only the proxy's address.
+- Behind a reverse proxy set `FORWARD_HEADERS_STRATEGY=native` (`server.forward-headers-strategy`; default `none`). Without it the per-address throttle sees only the proxy's address. The production compose sets it.
 
 ## Docker Commands
 Validate configuration:

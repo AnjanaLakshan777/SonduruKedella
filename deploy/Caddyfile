@@ -1,0 +1,36 @@
+# Production web server (see docs/DEPLOYMENT.md).
+# DOMAIN is the public host name, e.g. finance.example.lk. Caddy gets and renews its HTTPS
+# certificate on its own and sends plain HTTP to HTTPS. With DOMAIN=localhost it uses a local
+# self-signed certificate instead, for trying the production setup on one machine.
+{
+	email {$ACME_EMAIL}
+}
+
+{$DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+		-Server
+	}
+
+	# The API. Caddy adds X-Forwarded-For / -Proto, which the backend trusts from this network
+	# (FORWARD_HEADERS_STRATEGY=native), so sign-in limits and audit rows see the real address.
+	# Actuator is not under /api and so never reachable from outside.
+	handle /api/* {
+		reverse_proxy backend:8080
+	}
+
+	# The app itself. Hashed asset files can be cached for long; index.html must not be.
+	handle {
+		root * /srv
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		header /index.html Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+}

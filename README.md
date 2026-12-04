@@ -334,6 +334,7 @@ SonduruKedella/
 │   ├── ARCHITECTURE.md               # modules, API, authentication
 │   ├── DATABASE.md                   # schema and money rules
 │   ├── DEVELOPMENT_WORKFLOW.md       # setup, environment, sample data
+│   ├── DEPLOYMENT.md                 # production: compose.prod.yaml, HTTPS, first deployment
 │   ├── IMPLEMENTATION_STATUS.md      # what is built and verified
 │   └── screenshots/
 ├── compose.yaml                      # PostgreSQL, backend and frontend for local use
@@ -485,6 +486,7 @@ builds and tests do not replace a check in the running app.
 | [ARCHITECTURE.md](docs/ARCHITECTURE.md) | Modules, API conventions, authentication and authorisation |
 | [DATABASE.md](docs/DATABASE.md) | Tables, constraints, money rules and migration history |
 | [DEVELOPMENT_WORKFLOW.md](docs/DEVELOPMENT_WORKFLOW.md) | Environment, first Super Admin, builds, sample data |
+| [DEPLOYMENT.md](docs/DEPLOYMENT.md) | Production: HTTPS with Caddy, first deployment, updates |
 | [IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md) | What has been built and how it was verified |
 
 <a id="license"></a>

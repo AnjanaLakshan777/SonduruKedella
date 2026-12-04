@@ -1,0 +1,20 @@
+# syntax=docker/dockerfile:1
+# PRODUCTION web image: the React app built to static files, served by Caddy, which also puts the
+# site on HTTPS (automatic certificates) and passes /api/* to the backend. Same origin for the app
+# and the API, so no CORS and the session cookie just works.
+# Build context is the repository root (see compose.prod.yaml). No secrets in here.
+
+# ---- Build stage: typecheck + production build ----
+FROM node:22-alpine AS build
+WORKDIR /app
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+COPY frontend/ ./
+# The API is on the same origin, under /api/v1 (Caddy forwards it to the backend).
+ENV VITE_API_BASE_URL=/api/v1
+RUN npm run build
+
+# ---- Runtime stage: Caddy serves the files and proxies the API ----
+FROM caddy:2.10-alpine
+COPY deploy/Caddyfile /etc/caddy/Caddyfile
+COPY --from=build /app/dist /srv

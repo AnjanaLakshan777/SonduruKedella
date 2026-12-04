@@ -25,6 +25,7 @@ backend/.mvn/wrapper/maven-wrapper.jar
 
 # Docker and docs (not needed inside images)
 compose.yaml
+compose.prod.yaml
 Dockerfile.*
 docs
 CLAUDE.md

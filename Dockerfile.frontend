@@ -2,7 +2,7 @@
 # React + Vite frontend — DEVELOPMENT image (Vite dev server with hot reload).
 # Build context is the repository root (see compose.yaml). The source is bind-mounted
 # at runtime, so this image mainly provides Node and Linux-native node_modules.
-# A production image (static build served by a web server) is future work.
+# The production image is Dockerfile.web (static build served by Caddy, see docs/DEPLOYMENT.md).
 
 FROM node:22-alpine
 WORKDIR /app
