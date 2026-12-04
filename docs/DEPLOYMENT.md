@@ -174,4 +174,8 @@ Tried on 2026-12-04 on a development machine, as project `sk-prodtest` with `DOM
 - On a fresh database the bootstrap Super Admin signed in over HTTPS and had no business data.
 - The security event recorded the client address, not Caddy's.
 
-A real domain with a Let's Encrypt certificate has not been tried yet.
+First real deploy on 2026-12-04: a t3.micro in ap-southeast-2 with an Elastic IP and `DOMAIN=<ip>.sslip.io`, deployed by the workflow.
+- Caddy got a Let's Encrypt certificate. HTTP redirects to HTTPS, and the certificate verifies.
+- Flyway applied all 16 migrations, and the bootstrap Super Admin was created.
+- Memory after start-up: backend about 294 MB, postgres about 59 MB, web about 24 MB; about 190 MB of swap in use.
+- The same day `DOMAIN` moved to a free DuckDNS name (`<name>.duckdns.org`, pointed at the Elastic IP). Only `DOMAIN` in `.env.production` changed, then `up -d web`, and Caddy got the new certificate on its own. The Elastic IP never changes, so no DuckDNS update script is needed.

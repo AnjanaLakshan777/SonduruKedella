@@ -2182,7 +2182,9 @@ For each completed task, record the date, files or migrations changed, verificat
 - Checked:
   - actionlint 1.7.7 reports nothing;
   - `compose.prod.yaml` validates, and the stack ran locally under the limits (backend ~340 MB, postgres ~42 MB, web ~24 MB).
-- Not run yet: the workflow on GitHub, and the EC2 deploy itself. That happens on the first push after the setup steps.
+- First live deploy (2026-12-04): all four jobs green; the instance is a t3.micro in ap-southeast-2 at an sslip.io name. Details in DEPLOYMENT.md, "Checked".
+  - Port 22 has to be open to anywhere, because GitHub's runner addresses change. The first attempt timed out with "My IP" only. The server accepts keys only.
+  - The deploy job now checks the four EC2 secrets first and names any that are missing. An earlier attempt without them failed with a bare `ssh` usage message.
 
 ### 2026-12-04: Two supplier-invoice tests no longer depend on the date
 
