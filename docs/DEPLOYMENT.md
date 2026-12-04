@@ -76,6 +76,81 @@ docker compose -f compose.prod.yaml --env-file .env.production up -d --build
 - Migrations are forward-only. Take a copy of the database before an update that adds one; backups are not set up yet.
 - Sessions are in memory, so everyone is signed out when the backend restarts.
 
+## AWS EC2 with automatic deploys from GitHub
+
+Every push to `main` runs `.github/workflows/deploy.yml`:
+1. **Tests.** The backend suite runs against a throwaway PostgreSQL. The frontend runs Vitest and the production build. If anything fails, nothing is deployed.
+2. **Images.** The backend and web images are built and pushed to GitHub Container Registry as `ghcr.io/<owner>/sonduru-kedella-backend` and `-web`, tagged with the commit and `latest`.
+3. **Deploy.** Over SSH the workflow:
+   - copies `compose.prod.yaml` to `~/sonduru-kedella` on the server;
+   - logs the server in to GHCR with the job's short-lived token;
+   - pulls that commit's images and runs `up -d --no-build`;
+   - logs out again.
+
+   The backend applies any new migrations as it starts. The server never builds anything: a 1 GB instance is too small for the Maven and Vite builds.
+
+Only one deploy runs at a time. It can also be started by hand from the Actions tab ("Run workflow").
+
+### One-time setup
+
+1. **EC2 instance.**
+   - Ubuntu Server 24.04 LTS, a free-tier-eligible type (t2.micro or t3.micro, 1 GB RAM), 20–30 GB gp3 disk.
+   - Check the current free-tier terms in the AWS console. They changed in 2025, and public IPv4 addresses are charged.
+2. **Security group.** Allow inbound:
+   - 22 from your own IP only;
+   - 80 and 443 from anywhere.
+3. **Elastic IP.** Attach one, so the address survives restarts.
+4. **DNS name.**
+   - Your domain: point its A record at the Elastic IP and use it as `DOMAIN`.
+   - No domain: use `<ip-with-dashes>.sslip.io` (for example `13-250-1-2.sslip.io`). It resolves to that IP, and Caddy gets a real certificate for it.
+5. **On the server**, as the default `ubuntu` user. First, swap, since 1 GB isn't enough on its own:
+   ```sh
+   sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
+   echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+   ```
+   Then Docker Engine and the Compose plugin:
+   ```sh
+   curl -fsSL https://get.docker.com | sudo sh
+   sudo usermod -aG docker ubuntu        # sign out and back in afterwards
+   ```
+   Then the production settings. Fill them in as under "First deployment", step 2:
+   ```sh
+   mkdir -p ~/sonduru-kedella && cd ~/sonduru-kedella
+   nano .env.production
+   chmod 600 .env.production
+   ```
+6. **A key just for GitHub Actions.** On your own computer:
+   ```sh
+   ssh-keygen -t ed25519 -f sonduru-deploy -C github-actions -N ""
+   ```
+   Append `sonduru-deploy.pub` to `~/.ssh/authorized_keys` on the server. Then get the server's host key:
+   ```sh
+   ssh-keyscan -t ed25519 <server address>
+   ```
+7. **GitHub secrets.** Under Settings → Secrets and variables → Actions, as repository secrets or secrets of the `production` environment:
+   - `EC2_HOST`: the Elastic IP or DNS name;
+   - `EC2_USER`: `ubuntu`;
+   - `EC2_SSH_KEY`: the whole private key file `sonduru-deploy`;
+   - `EC2_KNOWN_HOSTS`: the line `ssh-keyscan` printed.
+
+   Then delete the private key from your computer, or keep it somewhere safe.
+8. **First deploy.** Push to `main`, or run the workflow by hand. When it is green:
+   - open `https://DOMAIN` and sign in as the bootstrap Super Admin;
+   - then remove the bootstrap password from `.env.production` ("First deployment", step 5).
+9. **Image visibility.** In GitHub, under your profile → Packages, check that both images are **Private**. The server logs in to pull them.
+
+### Memory on a 1 GB server
+
+`compose.prod.yaml` gives each container a limit, and the backend runs with the serial garbage collector and a heap of 70% of its limit:
+
+| Container | Limit | Seen on 2026-12-04 after start-up |
+| --- | --- | --- |
+| backend | 640 MB | about 340 MB |
+| postgres | 256 MB | about 42 MB |
+| web | 96 MB | about 24 MB |
+
+With the 2 GB swap that fits a 1 GB instance. If the backend restarts with out-of-memory errors under real use, move to a 2 GB instance (t3.small, not free).
+
 ## Everyday commands
 
 ```sh

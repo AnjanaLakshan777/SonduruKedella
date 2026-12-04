@@ -1,0 +1,155 @@
+# Test, build and deploy to the AWS EC2 server on every push to main (docs/DEPLOYMENT.md, "AWS").
+# Nothing is deployed unless the backend and frontend tests pass.
+# Secrets (Settings > Secrets and variables > Actions): EC2_HOST, EC2_USER, EC2_SSH_KEY, EC2_KNOWN_HOSTS.
+# The production settings (.env.production) live only on the server, never in GitHub.
+
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# one deploy at a time; a newer push waits instead of cancelling one that's halfway through
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  backend-tests:
+    runs-on: ubuntu-latest
+    # a throwaway database for the tests only; it disappears with the job
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: sk_test
+          POSTGRES_USER: sk_test
+          POSTGRES_PASSWORD: sk_test_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U sk_test -d sk_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DB_HOST: localhost
+      DB_PORT: "5432"
+      POSTGRES_DB: sk_test
+      POSTGRES_USER: sk_test
+      POSTGRES_PASSWORD: sk_test_only
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+      # the wrapper is committed from Windows without the executable bit
+      - run: sed -i 's/\r$//' mvnw && chmod +x mvnw
+      - run: ./mvnw -B -ntp test
+
+  frontend-tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+
+  images:
+    needs: [backend-tests, frontend-tests]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      prefix: ${{ steps.names.outputs.prefix }}
+    steps:
+      - uses: actions/checkout@v4
+      # GHCR wants lower-case names
+      - id: names
+        run: echo "prefix=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile.backend
+          push: true
+          tags: |
+            ${{ steps.names.outputs.prefix }}/sonduru-kedella-backend:${{ github.sha }}
+            ${{ steps.names.outputs.prefix }}/sonduru-kedella-backend:latest
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,scope=backend,mode=max
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile.web
+          push: true
+          tags: |
+            ${{ steps.names.outputs.prefix }}/sonduru-kedella-web:${{ github.sha }}
+            ${{ steps.names.outputs.prefix }}/sonduru-kedella-web:latest
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,scope=web,mode=max
+
+  deploy:
+    needs: images
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+      packages: read
+    env:
+      APP_DIR: sonduru-kedella
+    steps:
+      - uses: actions/checkout@v4
+      # the server's host key comes from a secret, so a man in the middle can't pose as the server
+      - name: SSH setup
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "${{ secrets.EC2_SSH_KEY }}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "${{ secrets.EC2_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+      - name: Copy the compose file
+        run: |
+          ssh -i ~/.ssh/deploy_key "${{ secrets.EC2_USER }}@${{ secrets.EC2_HOST }}" "mkdir -p ~/$APP_DIR"
+          scp -i ~/.ssh/deploy_key compose.prod.yaml "${{ secrets.EC2_USER }}@${{ secrets.EC2_HOST }}:~/$APP_DIR/compose.prod.yaml"
+      # The job's own token logs the server in to GHCR just for this pull, then it logs out again,
+      # so no long-lived GitHub credential is kept on the server.
+      - name: Pull and restart
+        run: |
+          ssh -i ~/.ssh/deploy_key "${{ secrets.EC2_USER }}@${{ secrets.EC2_HOST }}" \
+            APP_DIR="$APP_DIR" IMAGE_PREFIX="${{ needs.images.outputs.prefix }}" IMAGE_TAG="${{ github.sha }}" \
+            GHCR_USER="${{ github.actor }}" GHCR_TOKEN="${{ secrets.GITHUB_TOKEN }}" 'bash -s' <<'EOF'
+          set -euo pipefail
+          cd ~/"$APP_DIR"
+          test -f .env.production || { echo "Missing ~/$APP_DIR/.env.production on the server (docs/DEPLOYMENT.md)"; exit 1; }
+          echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
+          trap 'docker logout ghcr.io >/dev/null' EXIT
+          export IMAGE_PREFIX IMAGE_TAG
+          docker compose -f compose.prod.yaml --env-file .env.production pull backend web
+          docker compose -f compose.prod.yaml --env-file .env.production up -d --no-build --remove-orphans
+          docker image prune -f
+          docker compose -f compose.prod.yaml --env-file .env.production ps
+          EOF
+      - name: Clean up
+        if: always()
+        run: rm -f ~/.ssh/deploy_key

@@ -2164,3 +2164,22 @@ For each completed task, record the date, files or migrations changed, verificat
   - the client address recorded, not Caddy's.
 - Not tried: a real domain with a Let's Encrypt certificate.
 - The `sk-prodtest` containers are stopped. Their volumes are still on the development machine.
+
+### 2026-12-04: Automatic deploys to AWS from GitHub
+
+- Owner decision: host on AWS (free tier, EC2), and deploy automatically on every push to `main`. The database runs in a container on the same instance.
+- `.github/workflows/deploy.yml`, in four jobs:
+  - backend tests (Maven, against a PostgreSQL 17 service container);
+  - frontend tests (Vitest and the production build);
+  - images: backend and web built with Buildx and the GitHub cache, pushed to GHCR tagged with the commit SHA and `latest`. Runs only if both test jobs pass;
+  - deploy: SSH to EC2 with `EC2_HOST`, `EC2_USER`, `EC2_SSH_KEY` and `EC2_KNOWN_HOSTS` (the host key is pinned, no `ssh-keyscan` at deploy time). It copies `compose.prod.yaml`, logs in to GHCR with the job token just for the pull, runs `pull` and `up -d --no-build`, then logs out and prunes.
+  - Deploys never overlap, and the workflow can also be started by hand.
+- `compose.prod.yaml`:
+  - `image:` names (`${IMAGE_PREFIX}/sonduru-kedella-{backend,web}:${IMAGE_TAG}`; a local build defaults to `local/...:latest`);
+  - memory limits (backend 640 MB, postgres 256 MB, web 96 MB);
+  - backend JVM options for a 1 GB server.
+- `docs/DEPLOYMENT.md`, "AWS EC2 with automatic deploys from GitHub": instance, security group, Elastic IP, DNS or sslip.io, swap, Docker, `.env.production`, deploy key, GitHub secrets, image visibility, memory.
+- Checked:
+  - actionlint 1.7.7 reports nothing;
+  - `compose.prod.yaml` validates, and the stack ran locally under the limits (backend ~340 MB, postgres ~42 MB, web ~24 MB).
+- Not run yet: the workflow on GitHub, and the EC2 deploy itself. That happens on the first push after the setup steps.

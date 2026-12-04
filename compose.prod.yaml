@@ -3,6 +3,9 @@
 #
 #   docker compose -f compose.prod.yaml --env-file .env.production up -d --build
 #
+# On the AWS server GitHub Actions does this on every push to main (.github/workflows/deploy.yml):
+# it pulls the images it built instead of building on the server.
+#
 # Only the web server is reachable from outside (ports 80 and 443). The database and the backend
 # stay on the internal network. One backend instance only: sessions and the sign-in limits are
 # kept in its memory.
@@ -15,6 +18,8 @@ services:
   postgres:
     image: postgres:17-alpine
     restart: unless-stopped
+    # 1 GB servers (AWS free tier): keep each container inside a budget; see docs/DEPLOYMENT.md, "AWS"
+    mem_limit: 256m
     environment:
       POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in .env.production}
       POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env.production}
@@ -34,12 +39,17 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.backend
+    # GitHub Actions builds and pushes this; the server only pulls it (IMAGE_PREFIX, IMAGE_TAG)
+    image: ${IMAGE_PREFIX:-local}/sonduru-kedella-backend:${IMAGE_TAG:-latest}
+    mem_limit: 640m
     restart: unless-stopped
     depends_on:
       postgres:
         condition: service_healthy
     environment:
       SPRING_PROFILES_ACTIVE: prod
+      # heap from the memory limit; the serial collector and smaller thread stacks suit a 1 GB server
+      JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=70.0 -XX:+UseSerialGC -Xss512k -XX:+ExitOnOutOfMemoryError"
       DB_HOST: postgres
       DB_PORT: "5432"
       POSTGRES_DB: ${POSTGRES_DB}
@@ -69,6 +79,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.web
+    image: ${IMAGE_PREFIX:-local}/sonduru-kedella-web:${IMAGE_TAG:-latest}
+    mem_limit: 96m
     restart: unless-stopped
     depends_on:
       - backend
