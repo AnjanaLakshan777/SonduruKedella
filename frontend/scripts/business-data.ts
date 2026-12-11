@@ -1,5 +1,5 @@
 // Dev only - a year of realistic-looking business for Sonduru Kedella, Anuradhapura: December 2025 to
-// 3 November 2026. Names, phones and amounts are made up. seed-dev-data.ts loads it through the API
+// 5 December 2026. Names, phones and amounts are made up. seed-dev-data.ts loads it through the API
 // when SEED_DATASET=business. Built from a fixed random seed, so every run gives the same data.
 import type {
   Advance, Attendance, AttendanceStatus, Client, ClientPayment, CommissionArrangement, CommissionPayment, DataState, Employee,
@@ -9,8 +9,8 @@ import type {
 import { settings } from '../src/data/seed'
 import { addDays, eachDay, weekday } from '../src/lib/dates'
 
-// last day with data (a Tuesday); the current pay week is left unpaid
-export const END = '2026-11-03'
+// last day with data (a Saturday, that week's payday); the current pay week is left unpaid
+export const END = '2026-12-05'
 
 function rng(seed: number) {
   return () => {
@@ -35,7 +35,7 @@ export const holidays: { date: string; note: string }[] = [
   { date: '2026-05-02', note: 'Day after Vesak' }, { date: '2026-05-30', note: 'Adhi Poson Poya' },
   { date: '2026-06-29', note: 'Poson Poya' }, { date: '2026-07-29', note: 'Esala Poya' },
   { date: '2026-08-27', note: 'Nikini Poya' }, { date: '2026-09-26', note: 'Binara Poya' },
-  { date: '2026-10-25', note: 'Vap Poya' },
+  { date: '2026-10-25', note: 'Vap Poya' }, { date: '2026-11-24', note: 'Il Poya' },
 ]
 const isHoliday = (d: string) => holidays.some((h) => h.date === d)
 
@@ -130,12 +130,12 @@ const projects: Project[] = [
   {
     id: 'p12', code: '', name: 'Horowpothana Land - Site Assessment', type: 'Consultation', clientId: 'c11', location: 'Padaviya Road, Horowpothana',
     description: 'Soil check, levels and a buildability note for a 40-perch block before purchase.',
-    contractValue: 60_000, startDate: '2026-10-19', expectedCompletion: '2026-11-10', status: 'In Progress', createdAt: '2026-10-15',
+    contractValue: 60_000, startDate: '2026-10-19', expectedCompletion: '2026-11-10', actualCompletion: '2026-11-10', status: 'Completed', createdAt: '2026-10-15',
   },
   {
     id: 'p13', code: '', name: 'Eppawala Two-Unit Rental Houses', type: 'Construction', clientId: 'c12', location: 'Eppawala',
     description: 'Two attached two-bedroom rental units on one block, 1,900 sq ft in total.',
-    contractValue: 13_800_000, startDate: '2026-12-01', expectedCompletion: '2027-08-31', status: 'Planning', createdAt: '2026-10-22',
+    contractValue: 13_800_000, startDate: '2026-12-01', expectedCompletion: '2027-08-31', status: 'In Progress', createdAt: '2026-10-22',
   },
 ]
 
@@ -161,7 +161,7 @@ I('p3', 2, 'Design fee balance (50%)', '2026-01-28', 210_000, '2026-01-28', ['20
 I('p4', 1, 'Advance (15%)', '2026-01-12', 2_970_000, '2026-01-12', ['2026-01-14', 2_970_000, 'Bank Transfer', 'PB 300918'])
 I('p4', 2, 'Foundation complete (20%)', '2026-03-15', 3_960_000, '2026-03-18', ['2026-03-30', 3_960_000, 'Bank Transfer', 'PB 302261'])
 I('p4', 3, 'Ground-floor roof slab (20%)', '2026-06-10', 3_960_000, '2026-06-12', ['2026-06-30', 3_960_000, 'Bank Transfer', 'PB 305507'])
-I('p4', 4, 'Upper-floor slab (20%)', '2026-09-05', 3_960_000, '2026-09-08', ['2026-10-02', 2_000_000, 'Bank Transfer', 'PB 309114'])
+I('p4', 4, 'Upper-floor slab (20%)', '2026-09-05', 3_960_000, '2026-09-08', ['2026-10-02', 2_000_000, 'Bank Transfer', 'PB 309114'], ['2026-11-16', 1_960_000, 'Bank Transfer', 'PB 311870'])
 I('p4', 5, 'Completion and handover (25%)', '2026-11-30', 4_950_000)
 I('p5', 1, 'Advance (25%)', '2026-02-16', 3_100_000, '2026-02-16', ['2026-02-20', 3_100_000, 'Cheque', 'Chq 118204'])
 I('p5', 2, 'Foundation complete (25%)', '2026-04-30', 3_100_000, '2026-05-04', ['2026-05-25', 3_100_000, 'Cheque', 'Chq 118266'])
@@ -171,7 +171,7 @@ I('p6', 1, 'Advance (20%)', '2026-03-02', 3_120_000, '2026-03-02', ['2026-03-04'
 I('p6', 2, 'Foundation complete (20%)', '2026-05-15', 3_120_000, '2026-05-18', ['2026-05-29', 3_120_000, 'Bank Transfer', 'COM 79140'])
 I('p6', 3, 'Ground-floor slab (25%)', '2026-08-20', 3_900_000, '2026-08-24', ['2026-09-07', 3_900_000, 'Bank Transfer', 'COM 82205'])
 // planned date passed and not billed yet: shows as "billing late"
-I('p6', 4, 'Upper floor and roof (20%)', '2026-10-25', 3_120_000)
+I('p6', 4, 'Upper floor and roof (20%)', '2026-10-25', 3_120_000, '2026-11-28')
 I('p6', 5, 'Completion and handover (15%)', '2026-12-31', 2_340_000)
 I('p7', 1, 'Advance (30%)', '2026-04-06', 1_260_000, '2026-04-06', ['2026-04-07', 1_260_000, 'Bank Transfer', 'SAMP 11902'])
 I('p7', 2, 'Kitchen, bathroom and roof done (40%)', '2026-06-05', 1_680_000, '2026-06-05', ['2026-06-15', 1_680_000, 'Bank Transfer', 'SAMP 12417'])
@@ -185,10 +185,10 @@ I('p9', 4, 'Completion (20%)', '2026-12-15', 1_780_000)
 I('p10', 1, 'Site inspection report', '2026-08-14', 75_000, '2026-08-14', ['2026-08-18', 75_000, 'Cheque', 'Chq 540102'])
 I('p10', 2, 'Final structural report', '2026-08-28', 75_000, '2026-08-28', ['2026-09-15', 75_000, 'Cheque', 'Chq 540131'])
 I('p11', 1, 'Design advance (50%)', '2026-10-01', 190_000, '2026-10-01', ['2026-10-02', 190_000, 'Online Payment', 'LankaPay 88120'])
-I('p11', 2, 'Design fee balance (50%)', '2026-11-20', 190_000)
+I('p11', 2, 'Design fee balance (50%)', '2026-11-20', 190_000, '2026-11-20', ['2026-11-27', 190_000, 'Online Payment', 'LankaPay 91447'])
 I('p12', 1, 'Site visit and levels (50%)', '2026-10-19', 30_000, '2026-10-19', ['2026-10-19', 30_000, 'Cash', 'Receipt 0702'])
-I('p12', 2, 'Buildability note (50%)', '2026-11-10', 30_000)
-I('p13', 1, 'Advance (20%)', '2026-12-01', 2_760_000)
+I('p12', 2, 'Buildability note (50%)', '2026-11-10', 30_000, '2026-11-10', ['2026-11-10', 30_000, 'Cash', 'Receipt 0731'])
+I('p13', 1, 'Advance (20%)', '2026-12-01', 2_760_000, '2026-12-01', ['2026-12-03', 2_760_000, 'Bank Transfer', 'SAMP 20418'])
 I('p13', 2, 'Foundation complete (20%)', '2027-02-15', 2_760_000)
 I('p13', 3, 'Structure and roof (30%)', '2027-05-31', 4_140_000)
 I('p13', 4, 'Completion and handover (30%)', '2027-08-31', 4_140_000)
@@ -208,6 +208,7 @@ const otherIncomeReceipts: OtherIncomeReceipt[] = [
   { id: 'oir2', incomeId: 'oi2', date: '2026-06-29', amount: 30_000, method: 'Cash' },
   { id: 'oir3', incomeId: 'oi3', date: '2026-08-21', amount: 26_500, method: 'Cash' },
   { id: 'oir4', incomeId: 'oi4', date: '2026-10-20', amount: 20_000, method: 'Cash' },
+  { id: 'oir5', incomeId: 'oi4', date: '2026-11-12', amount: 34_000, method: 'Cash' },
 ]
 
 // ---------------- suppliers, materials, invoices and stock ----------------
@@ -348,8 +349,8 @@ for (const inv of supplierInvoices) {
   const method = total > 150_000 ? 'Bank Transfer' : total > 60_000 ? 'Cheque' : 'Cash'
   const ref = method === 'Bank Transfer' ? `TT ${60_000 + spN * 37}` : method === 'Cheque' ? `Chq ${210_000 + spN * 11}` : undefined
   // older bills are settled a day before they fall due; the last few weeks are partly open
-  if (inv.dueDate < '2026-10-20') supplierPayments.push({ id: `sp${++spN}`, invoiceId: inv.id, date: addDays(inv.dueDate, -1), amount: total, method, reference: ref })
-  else if (inv.date < '2026-10-12' && rand() < 0.5) supplierPayments.push({ id: `sp${++spN}`, invoiceId: inv.id, date: addDays(inv.date, 7), amount: Math.round(total / 2), method, reference: ref })
+  if (inv.dueDate < addDays(END, -14)) supplierPayments.push({ id: `sp${++spN}`, invoiceId: inv.id, date: addDays(inv.dueDate, -1), amount: total, method, reference: ref })
+  else if (inv.date < addDays(END, -22) && rand() < 0.5) supplierPayments.push({ id: `sp${++spN}`, invoiceId: inv.id, date: addDays(inv.date, 7), amount: Math.round(total / 2), method, reference: ref })
 }
 
 // ---------------- expenses ----------------
@@ -381,19 +382,23 @@ EX(PE('p4', 'Construction', 'Machinery Rental', '2026-01-13', 'Excavator - found
 EX(PE('p4', 'Construction', 'Machinery Rental', '2026-03-02', 'Concrete mixer and poker vibrator - Mar to Oct', 'Nuwara Equipment Rentals', 256_000, { dueDate: '2026-10-31', ...machine('Concrete mixer + poker vibrator', '01 Mar - 31 Oct 2026', 'LKR 32,000 / month') }), 160_000, 'Cash', '2026-07-01')
 EX(PE('p4', 'Construction', 'Engineer / Survey Visit', '2026-06-08', 'Structural engineer - slab reinforcement check', 'Eng. R. M. Dissanayake', 25_000), 'full')
 EX(PE('p4', 'Construction', 'Vehicle Hire', '2026-08-29', 'Concrete pump - upper-floor slab pour', 'Rajarata Concrete Pumping', 85_000), 'full', 'Bank Transfer')
-EX(PE('p4', 'Construction', 'Engineer / Survey Visit', '2026-10-28', 'Engineer visit - terrace waterproofing', 'Eng. R. M. Dissanayake', 25_000, { dueDate: '2026-11-10' }), 'none')
+EX(PE('p4', 'Construction', 'Engineer / Survey Visit', '2026-10-28', 'Engineer visit - terrace waterproofing', 'Eng. R. M. Dissanayake', 25_000, { dueDate: '2026-11-10' }), 'full', 'Cash', '2026-11-09')
 EX(PE('p5', 'Construction', 'Other Construction Expense', '2026-02-10', 'Building plan approval fee - Pradeshiya Sabha', 'Talawa Pradeshiya Sabha', 35_000), 'full')
 EX(PE('p5', 'Construction', 'Machinery Rental', '2026-02-17', 'Excavator - foundation, 2 days', 'Ruwanpura Machinery Hire', 84_000, machine('JCB 3CX backhoe', '17-18 Feb 2026', 'LKR 42,000 / day')), 'full', 'Bank Transfer')
 EX(PE('p5', 'Construction', 'Vehicle Hire', '2026-08-18', 'Crane truck - roof trusses', 'Senarath Transport', 52_000), 'full')
 EX(PE('p6', 'Construction', 'Engineer / Survey Visit', '2026-02-26', 'Survey and setting-out', 'Sumanadasa & Sons Surveyors', 38_000), 'full')
 EX(PE('p6', 'Construction', 'Machinery Rental', '2026-03-03', 'Excavator and roller - foundation, 3 days', 'Ruwanpura Machinery Hire', 132_000, machine('Excavator + vibratory roller', '03-05 Mar 2026', 'LKR 44,000 / day')), 'full', 'Bank Transfer')
 EX(PE('p6', 'Construction', 'Vehicle Hire', '2026-08-22', 'Concrete pump - ground-floor slab', 'Rajarata Concrete Pumping', 80_000), 'full', 'Bank Transfer')
-EX(PE('p6', 'Construction', 'Machinery Rental', '2026-10-14', 'Scaffolding hire - upper floor, Oct to Nov', 'Nuwara Equipment Rentals', 48_000, { dueDate: '2026-11-15', ...machine('Steel scaffolding (40 frames)', '14 Oct - 14 Nov 2026', 'LKR 48,000 / month') }), 'none')
+EX(PE('p6', 'Construction', 'Machinery Rental', '2026-10-14', 'Scaffolding hire - upper floor, Oct to Nov', 'Nuwara Equipment Rentals', 48_000, { dueDate: '2026-11-15', ...machine('Steel scaffolding (40 frames)', '14 Oct - 14 Nov 2026', 'LKR 48,000 / month') }), 'full', 'Cash', '2026-11-14')
+EX(PE('p6', 'Construction', 'Machinery Rental', '2026-11-14', 'Scaffolding hire - upper floor, Nov to Dec', 'Nuwara Equipment Rentals', 48_000, { dueDate: '2026-12-15', ...machine('Steel scaffolding (40 frames)', '14 Nov - 14 Dec 2026', 'LKR 48,000 / month') }), 'none')
+EX(PE('p6', 'Construction', 'Vehicle Hire', '2026-11-21', 'Concrete pump - upper-floor slab', 'Rajarata Concrete Pumping', 82_000), 'full', 'Bank Transfer')
 EX(PE('p7', 'Construction', 'Other Construction Expense', '2026-04-08', 'Debris removal - old kitchen and bathroom', 'Kumara Tractor Service', 18_000), 'full')
 EX(PE('p7', 'Construction', 'Vehicle Hire', '2026-05-20', 'Lorry hire - roofing sheets and sanitaryware', 'Senarath Transport', 16_000), 'full')
 EX(PE('p9', 'Construction', 'Engineer / Survey Visit', '2026-05-28', 'Engineer - existing structure and new footings', 'Eng. R. M. Dissanayake', 30_000), 'full')
 EX(PE('p9', 'Construction', 'Machinery Rental', '2026-06-02', 'Excavator - foundation, 2 days', 'Ruwanpura Machinery Hire', 88_000, machine('JCB 3CX backhoe', '02-03 Jun 2026', 'LKR 44,000 / day')), 'full', 'Bank Transfer')
-EX(PE('p9', 'Construction', 'Vehicle Hire', '2026-10-27', 'Crane truck - roof sheets and trusses', 'Senarath Transport', 46_000, { dueDate: '2026-11-05' }), 'none')
+EX(PE('p9', 'Construction', 'Vehicle Hire', '2026-10-27', 'Crane truck - roof sheets and trusses', 'Senarath Transport', 46_000, { dueDate: '2026-11-05' }), 'full', 'Cash', '2026-11-05')
+EX(PE('p13', 'Construction', 'Engineer / Survey Visit', '2026-11-26', 'Survey, soil test and setting-out', 'Sumanadasa & Sons Surveyors', 48_000), 'full', 'Bank Transfer')
+EX(PE('p13', 'Construction', 'Machinery Rental', '2026-12-02', 'Excavator - foundation, 3 days', 'Ruwanpura Machinery Hire', 135_000, { dueDate: '2026-12-15', ...machine('JCB 3CX backhoe', '02-04 Dec 2026', 'LKR 45,000 / day') }), 'none')
 // running site costs: water bowser monthly, CEB temporary connection every two months
 for (const projectId of ['p1', 'p4', 'p5', 'p6', 'p7', 'p9']) {
   const first = PHASES[projectId][0][0]
@@ -404,8 +409,8 @@ for (const projectId of ['p1', 'p4', 'p5', 'p6', 'p7', 'p9']) {
     EX(PE(projectId, 'Construction', 'Water', on, 'Water bowser - curing and mixing', 'Lanka Water Bowser Services', 6_000 + Math.round(rand() * 6) * 1_000), 'full')
     // the CEB bill comes every second month; the latest one isn't paid yet
     if (++n % 2 === 0) {
-      const open = on >= '2026-10-20'
-      EX(PE(projectId, 'Construction', 'Electricity', on, 'Temporary site connection - CEB bill (2 months)', 'Ceylon Electricity Board', 8_000 + Math.round(rand() * 8) * 1_000, open ? { dueDate: '2026-11-15' } : {}), open ? 'none' : 'full')
+      const open = on >= addDays(END, -14)
+      EX(PE(projectId, 'Construction', 'Electricity', on, 'Temporary site connection - CEB bill (2 months)', 'Ceylon Electricity Board', 8_000 + Math.round(rand() * 8) * 1_000, open ? { dueDate: addDays(on, 21) } : {}), open ? 'none' : 'full')
     }
   }
 }
@@ -420,7 +425,7 @@ EX(PE('p11', 'Design', 'Printing', '2026-10-22', 'Concept presentation prints', 
 EX(PE('p10', 'Consultation', 'Transport', '2026-08-26', 'Van hire and fuel - two site visits to Kekirawa', 'Self (fuel bills)', 9_600), 'full')
 EX(PE('p12', 'Consultation', 'Transport', '2026-10-19', 'Fuel - site visit to Horowpothana', 'Self (fuel bills)', 4_800), 'full')
 // office: rent, power, phone, bookkeeping, marketing
-const MONTHS = ['2025-12', '2026-01', '2026-02', '2026-03', '2026-04', '2026-05', '2026-06', '2026-07', '2026-08', '2026-09', '2026-10']
+const MONTHS = ['2025-12', '2026-01', '2026-02', '2026-03', '2026-04', '2026-05', '2026-06', '2026-07', '2026-08', '2026-09', '2026-10', '2026-11']
 const monthName = (m: string) => new Date(`${m}-01T00:00:00`).toLocaleString('en-GB', { month: 'long', year: 'numeric' })
 MONTHS.forEach((m, i) => {
   EX(CE('General Company Expense', workday(`${m}-05`), `Office rent - ${monthName(m)}`, 'L. Gunawardena (landlord)', 35_000), 'full', 'Bank Transfer')
@@ -428,9 +433,11 @@ MONTHS.forEach((m, i) => {
   EX(CE('General Company Expense', workday(`${m}-18`), 'Office phone and internet', 'Sri Lanka Telecom', 6_490), 'full', 'Online Payment')
   EX(CE('General Company Expense', workday(`${m}-28`), 'Site van fuel', 'Lanka IOC - Anuradhapura', 26_000 + Math.round(rand() * 8) * 1_000), 'full')
   if (i % 2 === 0) EX(CE('Marketing', workday(`${m}-02`), `Facebook and Instagram adverts - ${monthName(m)}`, 'Meta Platforms', 20_000), 'full', 'Online Payment')
-  if (i % 3 === 0) EX(CE('Other Expense', workday(`${m}-28`), 'Accountant - quarterly bookkeeping fee', 'K. Perera & Co. Chartered Accountants', 15_000, i === 9 ? { dueDate: '2026-10-31' } : {}), i === 9 ? 'none' : 'full', 'Bank Transfer')
+  if (i % 3 === 0) EX(CE('Other Expense', workday(`${m}-28`), 'Accountant - quarterly bookkeeping fee', 'K. Perera & Co. Chartered Accountants', 15_000, i === 9 ? { dueDate: '2026-10-31' } : {}), 'full', 'Bank Transfer', i === 9 ? '2026-11-04' : undefined)
 })
-EX(CE('General Company Expense', '2026-11-02', 'Office rent - November 2026', 'L. Gunawardena (landlord)', 35_000), 'full', 'Bank Transfer')
+// December so far: rent paid on the 5th, adverts on the 2nd
+EX(CE('General Company Expense', '2026-12-05', 'Office rent - December 2026', 'L. Gunawardena (landlord)', 35_000), 'full', 'Bank Transfer')
+EX(CE('Marketing', '2026-12-02', 'Facebook and Instagram adverts - December 2026', 'Meta Platforms', 20_000), 'full', 'Online Payment')
 EX(CE('Cutout and Banner', '2026-01-16', 'Roadside cutout - Anuradhapura New Town junction', 'Rajarata Sign Arts', 48_000), 'full')
 EX(CE('Cutout and Banner', '2026-03-09', 'Site banners (3) - Nuwarawewa, Talawa, Kekirawa', 'Rajarata Sign Arts', 13_500), 'full')
 EX(CE('Cutout and Banner', '2026-06-04', 'Site banner - Thambuttegama clinic', 'Rajarata Sign Arts', 4_500), 'full')
@@ -474,7 +481,7 @@ function assignment(empId: string, d: string): string | undefined {
   }
 }
 // Sunday slab pours: the crew on those sites came in
-const SUNDAY_WORK: Record<string, string[]> = { '2026-06-07': ['p4'], '2026-08-30': ['p4'], '2026-08-23': ['p6'], '2026-05-17': ['p1'] }
+const SUNDAY_WORK: Record<string, string[]> = { '2026-06-07': ['p4'], '2026-08-30': ['p4'], '2026-08-23': ['p6'], '2026-05-17': ['p1'], '2026-11-22': ['p6'] }
 
 const attendance: Attendance[] = []
 for (const d of eachDay('2025-12-01', END)) {
@@ -510,9 +517,13 @@ for (const [date, workers, hours, note] of [
   ['2026-09-11', ['w3', 'w10'], 2, 'Securing the site before the break'],
   ['2026-10-09', ['w7', 'w13'], 2, 'Column reinforcement'],
   ['2026-10-28', ['w4', 'w13'], 3, 'Roof trusses'],
+  ['2026-11-02', ['w1', 'w6'], 2, 'Upper-floor formwork'],
+  ['2026-11-14', ['w2', 'w5', 'w8'], 3, 'Terrace waterproofing'],
+  ['2026-11-21', ['w1', 'w6', 'w14'], 3, 'Upper-floor slab preparation'],
 ] as [string, string[], number, string][]) for (const w of workers) OT(date, w, hours, true, note)
-OT('2026-11-02', 'w1', 2, false, 'Upper-floor formwork')
-OT('2026-11-02', 'w6', 2, false, 'Upper-floor formwork')
+// this week's overtime is still waiting for approval
+OT('2026-12-04', 'w4', 2, false, 'Roof sheet fixing')
+OT('2026-12-04', 'w13', 2, false, 'Roof sheet fixing')
 
 const advances: Advance[] = [
   ['2025-12-20', 'w4', 5_000, 'Christmas'], ['2026-01-10', 'w6', 3_000, undefined], ['2026-02-14', 'w9', 4_000, 'Medical'],
@@ -520,7 +531,7 @@ const advances: Advance[] = [
   ['2026-04-09', 'w4', 6_000, 'New Year'], ['2026-04-10', 'w7', 8_000, 'New Year'], ['2026-05-13', 'w6', 2_000, undefined],
   ['2026-06-17', 'w3', 4_000, 'School books'], ['2026-07-22', 'w14', 3_500, undefined], ['2026-08-12', 'w10', 6_000, 'Family function'],
   ['2026-09-16', 'w4', 4_000, 'Medical'], ['2026-10-14', 'w5', 3_000, undefined], ['2026-10-21', 'w13', 5_000, undefined],
-  ['2026-11-02', 'w7', 6_000, 'School fees'],
+  ['2026-11-02', 'w7', 6_000, 'School fees'], ['2026-11-18', 'w2', 5_000, undefined], ['2026-12-02', 'w14', 3_000, 'Medical'],
 ].map(([date, employeeId, amount, notes], i) => ({
   id: `ad${i + 1}`, date: date as string, employeeId: employeeId as string, amount: amount as number, method: (amount as number) >= 10_000 ? 'Bank Transfer' : 'Cash', notes: notes as string | undefined,
 }))
@@ -569,6 +580,6 @@ export function createBusinessData(): DataState {
 // part-payments in the last paid week (the rest is still owed)
 export const payrollPlan = {
   firstWeek: '2025-12-01',
-  lastWeek: '2026-10-26',
+  lastWeek: '2026-11-23',
   short: new Map([['w5', 5_000], ['w6', 5_000]]),
 }

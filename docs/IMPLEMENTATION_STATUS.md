@@ -2199,3 +2199,30 @@ For each completed task, record the date, files or migrations changed, verificat
   - the full suite passes today (705, 0 failures);
   - `SupplierInvoiceApiIntegrationTest` passes on its own (10 tests);
   - the suite was also run in a throwaway copy with the application clock fixed at 2027-06-01. Its 9 failures all came from that test-only mismatch, because the tests read the real date and the app read 2027. No other fixed-date test breaks as time passes.
+
+### 2026-12-05: Sample data runs to today, and the live server holds it as a demo
+
+- `frontend/scripts/business-data.ts` now runs to 5 December 2026 (`END`), not 3 November:
+  - supplier payments and open CEB bills are measured back from `END` instead of fixed dates;
+  - November's office costs come from the monthly loop, and December's rent and adverts are added;
+  - Il Poya (24 Nov) is a holiday, with a Sunday slab pour on 22 Nov;
+  - November overtime is approved. Two entries on 4 Dec wait for approval;
+  - two more advances, and wages are paid up to the week of 23 Nov;
+  - p4's slab balance is received, p6's upper-floor installment is billed and open, p11's balance is billed and paid;
+  - p12 is completed on 10 Nov, and p13 starts on 1 Dec with its advance billed and paid, a survey and an excavator bill.
+- Checked: loaded into a fresh local database with the current backend, with no errors. `npm run typecheck` is clean.
+- Owner decision: load it into the live AWS server as a demo. Loaded through the API in 17.5 minutes; the seven completed projects' `actual_completion` was then set with SQL.
+  - Result: 13 projects, 188 supplier invoices, 3,507 attendance rows (1 Dec 2025 to 5 Dec 2026), 600 wage payments up to 28 Nov.
+  - The existing Super Admin and Admin were left as they were.
+  - Before real use the production database must be emptied (DEPLOYMENT.md, "Production starts empty").
+
+### 2026-12-11: SonarQube analysis, test coverage and three fixes
+
+- `backend/pom.xml`: JaCoCo 0.8.16 writes a coverage report on `mvn verify`, where SonarQube finds it.
+- Fixes for SonarQube findings:
+  - `SupplierInvoiceService.attach` called its own `@Transactional` `get()`, which skips the annotation. It now reads the result inside the `TransactionTemplate` (`java:S2229`, blocker).
+  - The email checks (`Emails.isValid`, `OptionalEmailValidator`) used regexes that could backtrack badly on long input. The new `common/validation/EmailShape` does the same check with plain loops (`java:S8786`). The accepted addresses are unchanged.
+- Tests: `EmailShapeTest` compares `EmailShape` with the old regexes on 200,000 random short strings, and checks that a 200,000-character input is quick.
+- Checked: 721 backend tests pass against a throwaway PostgreSQL 17 database. Local SonarQube quality gate passes: coverage 93.7% (lines 97.1%, branches 86.0%), duplication 2.3%, reliability A, maintainability A.
+- Left open, reviewed as safe (DEVELOPMENT_WORKFLOW.md, "Code Quality"): four `java:S2077` dynamic-SQL hotspots and one `java:S3330` CSRF cookie. They keep the security rating at C until they are marked "Safe" in SonarQube.
+- Known issue: an earlier run on 2026-12-11 had no test database set, so the tests ran against the development database. Business data was not changed. The tests left 292 `audit_events` rows (14:21 to 14:41 UTC, user "user" or blank). They stay until the owner decides whether to delete them.

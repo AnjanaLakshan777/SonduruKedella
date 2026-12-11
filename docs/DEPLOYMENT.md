@@ -63,7 +63,9 @@ Never run `docker compose ... down -v`: it deletes them. `postgres_data` and `ag
 
 ### Production starts empty
 
-The production database has no sample data. Never run `frontend/scripts/seed-dev-data.ts` against it: it loads made-up business data through the API. Enter the real clients, projects, suppliers, materials and employees in the app. Never copy the development database into production either: it holds sample data and test accounts.
+The production database has no sample data. Never run `frontend/scripts/seed-dev-data.ts` against it: it loads made-up business data through the API.
+
+**Exception, 2026-12-05 (owner decision):** the live AWS server is used as a demo for now. The owner had the sample dataset (1 Dec 2025 to 5 Dec 2026) loaded into it through the API, and the seven completed projects' `actual_completion` set with SQL afterwards. Before the business starts using it for real, the database must be emptied (all business tables, or a fresh `postgres_data` volume). That deletes data, so ask the owner first. Sample data and real data must never be mixed. Enter the real clients, projects, suppliers, materials and employees in the app. Never copy the development database into production either: it holds sample data and test accounts.
 
 ## Updating to a new version
 

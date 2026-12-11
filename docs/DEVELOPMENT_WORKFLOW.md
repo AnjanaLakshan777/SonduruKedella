@@ -112,11 +112,11 @@ From `frontend/`: `npm run build` (typecheck + production build), `npm run typec
 
 ### Sample data (development only)
 `frontend/scripts/seed-dev-data.ts` loads `frontend/scripts/business-data.ts` into the development database through the real REST API, so every business rule runs. It is not a migration and never runs on its own; don't point it at production.
-- The data is a year of made-up but realistic business in the Anuradhapura area, from 1 December 2025 to 3 November 2026:
+- The data is a year of made-up but realistic business in the Anuradhapura area, from 1 December 2025 to 5 December 2026 (extended from 3 November on 2026-12-05):
   - 12 clients and 13 projects;
-  - about 200 supplier invoices with FIFO stock issues;
-  - Monday-to-Saturday attendance for 14 workers, with holidays, overtime and advances;
-  - weekly wages paid up to the week of 26 Oct;
+  - about 190 supplier invoices with FIFO stock issues;
+  - Monday-to-Saturday attendance for 14 workers, with holidays, overtime and advances. The last two overtime entries are waiting for approval;
+  - weekly wages paid up to the week of 23 Nov; the week of 30 Nov is still owed;
   - commissions, a write-off and a delay deduction.
 - It is deterministic (fixed random seed), and it keeps its own stock count, so no issue takes more than the store holds.
 - It needs the backend running and a Super Admin created through the bootstrap above. It signs in as that user, sets their name and email if given, and creates one Admin if asked to and that Admin doesn't exist yet.
@@ -137,6 +137,7 @@ From `frontend/`: `npm run build` (typecheck + production build), `npm run typec
 - History:
   - The first load (the old demo set) was on 2026-10-30.
   - On 2026-11-03 the owner had the development data reset and reloaded with this dataset. Users, security events, settings and the Flyway history were kept, and a `pg_dump` and the agreement files were taken first.
+  - On 2026-12-05 the dataset was extended to 5 December 2026 and loaded once into a fresh local database to check it. The development database still holds the November load.
 
 ## Before Every Change
 1. Inspect the relevant source and Git status.
@@ -158,3 +159,18 @@ Pending migrations are applied by Flyway when the backend starts. `V2__suppliers
 Run the tests with JDK 25 against a throwaway PostgreSQL 17 container, never the development database. Point `DB_HOST`, `DB_PORT`, `POSTGRES_DB`, `POSTGRES_USER` and `POSTGRES_PASSWORD` at the container; environment variables override `.env`. Some integration tests commit for real (`integration/database/*`) and delete only the rows they created. `RevenueConcurrencyIntegrationTest`, `ExpenseConcurrencyIntegrationTest`, `InventoryConcurrencyIntegrationTest` and `PayrollConcurrencyIntegrationTest` briefly disable `trg_client_payments_guard`, `trg_expense_payments_guard`, `trg_stock_movements_immutable`, `trg_stock_cost_allocations_immutable` and the payroll guards (`trg_payroll_payments_guard`, `trg_payroll_lines_immutable`, `trg_payroll_line_costs_immutable`, `trg_advance_recoveries_immutable`, `trg_salary_advances_guard`) during their own cleanup, because those rows cannot otherwise be deleted. `UserAdministrationConcurrencyIntegrationTest` does the same with `trg_security_events_immutable`, deleting only the `sectest-*` users it created and their events. `CommissionConcurrencyIntegrationTest` lifts `trg_commission_payments_guard` and `trg_commission_arrangements_guard` to delete its own `COMTEST-*` project's commission rows. That is another reason these tests must never run against a database whose data matters.
 
 Security tests sign in for real (`support.TestUsers`): they create users with a test-only password in the throwaway database, and call `POST /api/v1/auth/login`. Tests that only need "some Admin" use `@WithMockUser(roles = "ADMIN")`. Tests that fail sign-ins on purpose use a random client address, because the sign-in throttle is shared by the whole test context. Spring's `csrf()` test helper replaces the CSRF filter's token store for the rest of the context; `AuthApiIntegrationTest` puts the real cookie store back before testing the real cookie-to-header flow.
+
+## Code Quality (SonarQube, local)
+`mvn verify` also writes a JaCoCo coverage report to `backend/target/site/jacoco/jacoco.xml` (and `index.html` for a browser). SonarQube reads it from there by default.
+
+To analyse the backend on a local SonarQube server (http://localhost:9000):
+1. Start a throwaway PostgreSQL 17 container and point the `DB_*` / `POSTGRES_*` variables at it, exactly as for the backend tests above. Without that the tests run against the development database.
+2. Put the SonarQube token in the `SONAR_TOKEN` environment variable. Never put it in the command line history, the repo, the docs or CI files.
+3. From `backend/`, with JDK 25:
+   ```
+   mvn clean verify org.sonarsource.scanner.maven:sonar-maven-plugin:sonar -Dsonar.projectKey=Sonduru-Kedella-Backend "-Dsonar.projectName=Sonduru Kedella Backend" -Dsonar.host.url=http://localhost:9000
+   ```
+
+Reviewed and safe (mark them "Safe" in SonarQube rather than changing the code):
+- `java:S2077` in `AuditQueries` and `ReportQueries`: the SQL is built only from fixed strings in the code, and every value is a named parameter.
+- `java:S3330` in `SecurityConfig`: the CSRF cookie must be readable by JavaScript (the SPA sends it back as a header). The session cookie stays HttpOnly.

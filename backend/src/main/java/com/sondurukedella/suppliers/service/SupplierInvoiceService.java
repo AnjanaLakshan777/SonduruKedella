@@ -235,7 +235,8 @@ public class SupplierInvoiceService {
         if (replaced != null) {
             fileStore.deleteQuietly(replaced);
         }
-        return get(id);
+        // a self-call skips get()'s @Transactional, so read the result in a transaction of its own
+        return transactions.execute(status -> get(id));
     }
 
     @Transactional(readOnly = true)
